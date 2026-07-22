@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pro Geotag · Generator Watermark & Peta</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+    <style>
+        /* ----- RESET & VARIABEL ----- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --primary-light: #dbeafe;
+            --gray-50: #f8fafc;
+            --gray-100: #f1f5f9;
+            --gray-200: #e2e8f0;
+            --gray-300: #cbd5e1;
+            --gray-400: #94a3b8;
+            --gray-500: #64748b;
+            --gray-600: #475569;
+            --gray-700: #334155;
+            --gray-800: #1e293b;
+            --gray-900: #0f172a;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --radius: 12px;
+            --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.02);
+            --shadow-lg: 0 20px 40px -12px rgba(0, 0, 0, 0.15);
+            --transition: 0.2s ease;
+        }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--gray-50);
+            color: var(--gray-800);
+            line-height: 1.6;
+            padding: 24px;
+        }
+        .app-wrapper {
+            max-width: 1440px;
+            margin: 0 auto;
+        }
+
+        /* ----- HEADER ----- */
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+            background: white;
+            padding: 16px 28px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            margin-bottom: 28px;
+        }
+        .app-header .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .app-header .brand i {
+            font-size: 28px;
+            color: var(--primary);
+        }
+        .app-header .brand h1 {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            color: var(--gray-900);
+        }
+        .app-header .brand small {
+            font-weight: 400;
+            color: var(--gray-500);
+            font-size: 14px;
+            margin-left: 6px;
+        }
+        .app-header .badge-version {
+            background: var(--primary-light);
+            color: var(--primary);
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        /* ----- GRID UTAMA ----- */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 28px;
+            align-items: start;
+        }
+        @media (max-width: 1024px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ----- KARTU ----- */
+        .card {
+            background: white;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 24px;
+            transition: box-shadow var(--transition);
+        }
+        .card:hover {
+            box-shadow: var(--shadow-lg);
+        }
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--gray-700);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .card-title i {
+            color: var(--primary);
+            width: 20px;
+        }
+
+        /* ----- FORM ELEMEN ----- */
+        .form-group {
+            margin-bottom: 18px;
+            position: relative;
+        }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--gray-600);
+            margin-bottom: 5px;
+        }
+        .form-control {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1.5px solid var(--gray-200);
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border var(--transition), box-shadow var(--transition);
+            background: white;
+        }
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+        textarea.form-control {
+            min-height: 56px;
+            resize: vertical;
+        }
+        .form-hint {
+            font-size: 12px;
+            color: var(--gray-400);
+            margin-top: 4px;
+        }
+
+        /* ----- TOMBOL ----- */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all var(--transition);
+            text-decoration: none;
+            background: var(--gray-200);
+            color: var(--gray-700);
+        }
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+        }
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+        .btn-success:hover {
+            background: #16a34a;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(34, 197, 94, 0.3);
+        }
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+        .btn-warning {
+            background: var(--warning);
+            color: white;
+        }
+        .btn-warning:hover {
+            background: #d97706;
+        }
+        .btn-outline {
+            background: transparent;
+            border: 1.5px solid var(--gray-300);
+            color: var(--gray-600);
+        }
+        .btn-outline:hover {
+            background: var(--gray-100);
+            border-color: var(--gray-400);
+        }
+        .btn-sm {
+            padding: 6px 14px;
+            font-size: 13px;
+        }
+        .btn-block {
+            width: 100%;
+            justify-content: center;
+        }
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 6px;
+        }
+        .btn-group .btn {
+            flex: 1 0 auto;
+        }
+
+        /* ----- CROP TOOLBAR (di atas canvas) ----- */
+        .crop-toolbar {
+            background: var(--gray-100);
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-bottom: 14px;
+            display: none;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            border: 1px solid var(--gray-200);
+        }
+        .crop-toolbar.active {
+            display: flex;
+        }
+        .crop-toolbar .badge {
+            background: var(--primary);
+            color: white;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .crop-toolbar .spacer {
+            flex: 1;
+        }
+        .crop-toolbar .hint {
+            font-size: 13px;
+            color: var(--gray-500);
+        }
+
+        /* ----- KOMPRESI & DOWNLOAD (di bawah canvas) ----- */
+        .bottom-actions {
+            margin-top: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .compress-row {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            background: var(--gray-50);
+            padding: 12px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--gray-200);
+        }
+        .compress-row label {
+            font-weight: 600;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--gray-700);
+        }
+        .compress-row input[type="range"] {
+            flex: 1;
+            min-width: 120px;
+            height: 6px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: var(--gray-300);
+            border-radius: 4px;
+            outline: none;
+        }
+        .compress-row input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--primary);
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+        }
+        .compress-value {
+            font-weight: 700;
+            font-size: 16px;
+            min-width: 48px;
+            text-align: center;
+            color: var(--primary);
+        }
+        .file-size-info {
+            font-size: 13px;
+            color: var(--gray-500);
+            margin-left: auto;
+        }
+
+        /* ----- PETA ----- */
+        .map-wrapper {
+            position: relative;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--gray-200);
+            margin-bottom: 12px;
+        }
+        #mainMap {
+            width: 100%;
+            height: 280px;
+            background: var(--gray-200);
+        }
+        .map-control-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .map-type-selector {
+            display: flex;
+            gap: 4px;
+            background: var(--gray-100);
+            padding: 3px;
+            border-radius: 6px;
+        }
+        .map-type-btn {
+            background: transparent;
+            border: none;
+            padding: 5px 14px;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--gray-500);
+            cursor: pointer;
+            transition: all var(--transition);
+        }
+        .map-type-btn.active {
+            background: white;
+            color: var(--primary);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+        }
+
+        /* ----- CANVAS PREVIEW ----- */
+        .preview-container {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 240px;
+        }
+        .preview-container canvas {
+            max-width: 100%;
+            max-height: 70vh;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            background: var(--gray-200);
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+        .preview-container canvas.crop-mode {
+            cursor: crosshair;
+        }
+        .crop-overlay-info {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 5px 18px;
+            border-radius: 30px;
+            font-size: 13px;
+            font-weight: 500;
+            pointer-events: none;
+            display: none;
+            z-index: 5;
+            white-space: nowrap;
+        }
+        .crop-overlay-info.show {
+            display: block;
+        }
+        .placeholder-text {
+            color: var(--gray-400);
+            text-align: center;
+            padding: 40px 20px;
+            font-size: 15px;
+        }
+
+        /* ----- SUGGESTIONS DROPDOWN (tepat di bawah input) ----- */
+        .suggestions-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 1px solid var(--gray-200);
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 999;
+            box-shadow: var(--shadow);
+            display: none;
+        }
+        .suggestion-item {
+            padding: 10px 14px;
+            cursor: pointer;
+            font-size: 13px;
+            border-bottom: 1px solid var(--gray-100);
+        }
+        .suggestion-item:hover {
+            background: var(--primary-light);
+        }
+        .status-loading {
+            font-size: 13px;
+            color: var(--warning);
+            margin-top: 4px;
+            display: none;
+        }
+
+        /* ----- RESPONSIVE TWEAKS ----- */
+        @media (max-width: 640px) {
+            body {
+                padding: 12px;
+            }
+            .app-header {
+                flex-direction: column;
+                align-items: stretch;
+                text-align: center;
+                padding: 16px;
+            }
+            .app-header .brand {
+                justify-content: center;
+            }
+            .card {
+                padding: 16px;
+            }
+            .btn-group .btn {
+                flex: 1 1 100%;
+            }
+            .compress-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .file-size-info {
+                margin-left: 0;
+            }
+            .crop-toolbar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .crop-toolbar .spacer {
+                display: none;
+            }
+        }
+
+        /* ----- FOOTER ----- */
+        .app-footer {
+            margin-top: 40px;
+            text-align: center;
+            font-size: 14px;
+            color: var(--gray-400);
+            border-top: 1px solid var(--gray-200);
+            padding-top: 24px;
+        }
+        .app-footer a {
+            color: var(--primary);
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-wrapper">
+        <!-- HEADER -->
+        <header class="app-header">
+            <div class="brand">
+                <i class="fas fa-map-pin"></i>
+                <h1>Pro Geotag <small>Watermark + Peta</small></h1>
+            </div>
+            <div>
+                <span class="badge-version"><i class="fas fa-code-branch"></i> v2.0</span>
+                <span class="badge-version" style="background:#e2e8f0;color:#475569;margin-left:8px;"><i class="fas fa-crop-alt"></i> Crop & Kompresi</span>
+            </div>
+        </header>
+
+        <!-- GRID UTAMA -->
+        <div class="main-grid">
+            <!-- KIRI: KONTROL -->
+            <div class="card">
+                <!-- Unggah -->
+                <div class="form-group">
+                    <label><i class="fas fa-upload"></i> 1. Unggah Gambar</label>
+                    <input type="file" id="imageLoader" accept="image/*" class="form-control" />
+                    <div class="file-size-info" id="fileInfo" style="margin-top:4px;"></div>
+                </div>
+
+                <!-- Pencarian Lokasi -->
+                <div class="form-group">
+                    <label><i class="fas fa-search-location"></i> 2. Cari Lokasi</label>
+                    <div style="display:flex;gap:6px;">
+                        <input type="text" id="searchAddress" placeholder="Ketik alamat atau tempat..." class="form-control" />
+                        <button class="btn btn-primary" onclick="searchLocationByText()"><i class="fas fa-search"></i></button>
+                    </div>
+                    <div id="loadingSearch" class="status-loading"><i class="fas fa-spinner fa-pulse"></i> Mencari...</div>
+                    <div id="suggestions" class="suggestions-dropdown"></div>
+                </div>
+
+                <!-- Peta -->
+                <div class="map-control-header">
+                    <span style="font-weight:600;font-size:14px;"><i class="fas fa-globe-asia"></i> 3. Peta Interaktif</span>
+                    <div class="map-type-selector">
+                        <button class="map-type-btn active" id="btnNormal" onclick="setMapLayer('normal')">Jalan</button>
+                        <button class="map-type-btn" id="btnSatellite" onclick="setMapLayer('satellite')">Satelit</button>
+                    </div>
+                </div>
+                <div class="map-wrapper">
+                    <div id="mainMap"></div>
+                </div>
+
+                <!-- Koordinat -->
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Latitude</label>
+                        <input type="number" id="lat" value="-7.946271" step="any" class="form-control" oninput="syncFormToMap()" />
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Longitude</label>
+                        <input type="number" id="long" value="112.615781" step="any" class="form-control" oninput="syncFormToMap()" />
+                    </div>
+                </div>
+                <div class="btn-group">
+                    <button class="btn btn-outline btn-sm" onclick="reverseGeocodeCoordinates()"><i class="fas fa-sync-alt"></i> Ambil Alamat</button>
+                    <button class="btn btn-outline btn-sm" style="background:#e0f2fe;border-color:#7dd3fc;" onclick="getCurrentGPS()"><i class="fas fa-satellite-dish"></i> GPS</button>
+                </div>
+
+                <!-- Watermark Text -->
+                <div class="form-group" style="margin-top:16px;">
+                    <label><i class="fas fa-heading"></i> Judul (Baris 1)</label>
+                    <input type="text" id="customText" placeholder="🧿 GPS Camera" class="form-control" oninput="drawMetadata()" />
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-map-pin"></i> Alamat & Kode Pos (Baris 2)</label>
+                    <textarea id="alamatLengkap" placeholder="Alamat lengkap..." class="form-control" oninput="drawMetadata()"></textarea>
+                </div>
+                <div class="form-group">
+                    <label><i class="fas fa-clock"></i> Waktu (Baris 4)</label>
+                    <input type="datetime-local" id="timeInput" class="form-control" onchange="drawMetadata()" />
+                </div>
+
+                <!-- Aksi Watermark -->
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="drawMetadata()"><i class="fas fa-paint-brush"></i> Perbaharui Watermark</button>
+                    <button class="btn btn-outline" onclick="resetToOriginal()"><i class="fas fa-undo-alt"></i> Reset Gambar</button>
+                </div>
+            </div>
+
+            <!-- KANAN: PREVIEW + CROP + KOMPRESI -->
+            <div class="card" style="position:relative;">
+                <div class="card-title"><i class="fas fa-eye"></i> Pratinjau & Hasil</div>
+
+                <!-- 1. CROP TOOLBAR (di atas gambar) -->
+                <div class="crop-toolbar" id="cropToolbar">
+                    <span class="badge"><i class="fas fa-crop-alt"></i> Crop</span>
+                    <button class="btn btn-outline btn-sm" id="btnEnterCrop"><i class="fas fa-vector-square"></i> Pilih Area</button>
+                    <button class="btn btn-success btn-sm" id="btnApplyCrop" style="display:none;"><i class="fas fa-check"></i> Terapkan</button>
+                    <button class="btn btn-danger btn-sm" id="btnCancelCrop" style="display:none;"><i class="fas fa-times"></i> Batal</button>
+                    <span class="spacer"></span>
+                    <span class="hint" id="cropHint">Seret pada gambar untuk memilih</span>
+                </div>
+
+                <!-- 2. CANVAS -->
+                <div class="preview-container">
+                    <canvas id="imageCanvas"></canvas>
+                    <div class="crop-overlay-info" id="cropOverlayInfo">Seret untuk memilih area</div>
+                    <p class="placeholder-text" id="placeholderText">
+                        <i class="fas fa-image" style="font-size:32px;display:block;margin-bottom:12px;color:var(--gray-300);"></i>
+                        Unggah foto di panel kiri untuk mulai<br />
+                        <span style="font-size:13px;color:var(--gray-400);">Watermark akan muncul secara otomatis</span>
+                    </p>
+                </div>
+
+                <!-- 3. KOMPRESI & DOWNLOAD (di bawah gambar) -->
+                <div class="bottom-actions">
+                    <div class="compress-row">
+                        <label><i class="fas fa-compress-alt"></i> Kualitas</label>
+                        <input type="range" id="compressQuality" min="10" max="100" value="92" />
+                        <span class="compress-value" id="compressValue">92%</span>
+                        <span class="file-size-info" id="estimatedSize">~0 KB</span>
+                    </div>
+                    <button id="downloadBtn" class="btn btn-success btn-block" style="display:none;" onclick="downloadImage()">
+                        <i class="fas fa-download"></i> Unduh Foto Hasil
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- FOOTER -->
+        <footer class="app-footer">
+            <p>© 2026 Pro Geotag — Dibangun dengan <i class="fas fa-heart" style="color:var(--danger);"></i> untuk fotografi dan pemetaan</p>
+        </footer>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+    </script>
+    <script>
+        // ============================================================
+        //  VARIABEL GLOBAL
+        // ============================================================
+        const canvas = document.getElementById('imageCanvas');
+        const ctx = canvas.getContext('2d');
+        const imageLoader = document.getElementById('imageLoader');
+        const timeInput = document.getElementById('timeInput');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const placeholderText = document.getElementById('placeholderText');
+        const suggestionsPanel = document.getElementById('suggestions');
+        const loadingSearch = document.getElementById('loadingSearch');
+        const alamatTextArea = document.getElementById('alamatLengkap');
+        const fileInfo = document.getElementById('fileInfo');
+        const cropToolbar = document.getElementById('cropToolbar');
+        const btnEnterCrop = document.getElementById('btnEnterCrop');
+        const btnApplyCrop = document.getElementById('btnApplyCrop');
+        const btnCancelCrop = document.getElementById('btnCancelCrop');
+        const cropHint = document.getElementById('cropHint');
+        const cropOverlayInfo = document.getElementById('cropOverlayInfo');
+        const compressSlider = document.getElementById('compressQuality');
+        const compressValue = document.getElementById('compressValue');
+        const estimatedSize = document.getElementById('estimatedSize');
+
+        let originalImage = null;
+        let workingImage = null;
+        let cropStartX = 0,
+            cropStartY = 0;
+        let cropEndX = 0,
+            cropEndY = 0;
+        let cropModeActive = false;
+        let isDragging = false;
+
+        let mainMap, mainMarker;
+        let layerNormal, layerSatelit;
+
+        // ============================================================
+        //  INISIALISASI
+        // ============================================================
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        timeInput.value = now.toISOString().slice(0, 16);
+
+        compressSlider.addEventListener('input', function() {
+            const val = this.value;
+            compressValue.textContent = val + '%';
+            updateEstimatedSize();
+        });
+
+        function initMainMap() {
+            const lat = parseFloat(document.getElementById('lat').value) || -7.946271;
+            const lng = parseFloat(document.getElementById('long').value) || 112.615781;
+
+            layerNormal = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap'
+            });
+            layerSatelit = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles © Esri'
+            });
+
+            mainMap = L.map('mainMap', {
+                center: [lat, lng],
+                zoom: 13,
+                layers: [layerNormal],
+                zoomControl: true
+            });
+
+            mainMarker = L.marker([lat, lng], { draggable: true }).addTo(mainMap);
+
+            mainMap.on('click', function(e) {
+                updateCoordinatesForm(e.latlng.lat, e.latlng.lng);
+            });
+            mainMarker.on('dragend', function() {
+                const pos = mainMarker.getLatLng();
+                updateCoordinatesForm(pos.lat, pos.lng);
+            });
+        }
+
+        function setMapLayer(type) {
+            if (!mainMap) return;
+            const btnN = document.getElementById('btnNormal');
+            const btnS = document.getElementById('btnSatellite');
+            if (type === 'satellite') {
+                mainMap.removeLayer(layerNormal);
+                mainMap.addLayer(layerSatelit);
+                btnS.classList.add('active');
+                btnN.classList.remove('active');
+            } else {
+                mainMap.removeLayer(layerSatelit);
+                mainMap.addLayer(layerNormal);
+                btnN.classList.add('active');
+                btnS.classList.remove('active');
+            }
+        }
+
+        function updateCoordinatesForm(lat, lng) {
+            document.getElementById('lat').value = lat;
+            document.getElementById('long').value = lng;
+            mainMarker.setLatLng([lat, lng]);
+            reverseGeocodeCoordinates();
+        }
+
+        function syncFormToMap() {
+            const lat = parseFloat(document.getElementById('lat').value) || 0;
+            const lng = parseFloat(document.getElementById('long').value) || 0;
+            if (mainMap && mainMarker) {
+                mainMap.setView([lat, lng], mainMap.getZoom());
+                mainMarker.setLatLng([lat, lng]);
+            }
+            drawMetadata();
+        }
+
+        window.onload = function() {
+            initMainMap();
+            document.getElementById('timeInput').value = now.toISOString().slice(0, 16);
+            updateEstimatedSize();
+        };
+
+        // ============================================================
+        //  UNGGAH GAMBAR
+        // ============================================================
+        imageLoader.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const sizeKB = (file.size / 1024).toFixed(1);
+            fileInfo.innerHTML = `<i class="fas fa-file-image"></i> ${file.name}  •  ${sizeKB} KB`;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const img = new Image();
+                img.onload = function() {
+                    originalImage = img;
+                    workingImage = img;
+                    cropModeActive = false;
+                    btnEnterCrop.textContent = 'Pilih Area';
+                    btnApplyCrop.style.display = 'none';
+                    btnCancelCrop.style.display = 'none';
+                    cropHint.textContent = 'Seret pada gambar untuk memilih';
+                    cropOverlayInfo.classList.remove('show');
+                    canvas.classList.remove('crop-mode');
+                    cropToolbar.classList.add('active');
+                    placeholderText.style.display = 'none';
+                    downloadBtn.style.display = 'block';
+
+                    renderImageOnly();
+                    drawMetadata();
+                    updateEstimatedSize();
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // ============================================================
+        //  RENDER GAMBAR (tanpa watermark untuk crop)
+        // ============================================================
+        function renderImageOnly() {
+            if (!workingImage) return;
+            canvas.width = workingImage.width;
+            canvas.height = workingImage.height;
+            ctx.drawImage(workingImage, 0, 0);
+            if (cropModeActive) {
+                drawCropOverlay();
+            }
+        }
+
+        // ============================================================
+        //  CROP LOGIC
+        // ============================================================
+        function getCanvasMouse(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const x = (e.clientX - rect.left) * scaleX;
+            const y = (e.clientY - rect.top) * scaleY;
+            return { x: Math.max(0, Math.min(canvas.width, x)), y: Math.max(0, Math.min(canvas.height, y)) };
+        }
+
+        function drawCropOverlay() {
+            if (!workingImage) return;
+            ctx.drawImage(workingImage, 0, 0);
+
+            const x1 = Math.min(cropStartX, cropEndX);
+            const y1 = Math.min(cropStartY, cropEndY);
+            const x2 = Math.max(cropStartX, cropEndX);
+            const y2 = Math.max(cropStartY, cropEndY);
+            const w = x2 - x1;
+            const h = y2 - y1;
+
+            ctx.fillStyle = 'rgba(0,0,0,0.55)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.clearRect(x1, y1, w, h);
+            ctx.drawImage(workingImage, x1, y1, w, h, x1, y1, w, h);
+
+            ctx.save();
+            ctx.setLineDash([6, 6]);
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 2;
+            ctx.shadowColor = 'rgba(0,0,0,0.5)';
+            ctx.shadowBlur = 8;
+            ctx.strokeRect(x1, y1, w, h);
+            ctx.restore();
+
+            if (w > 10 && h > 10) {
+                ctx.fillStyle = 'rgba(255,255,255,0.85)';
+                ctx.font = '13px sans-serif';
+                ctx.shadowColor = 'rgba(0,0,0,0.6)';
+                ctx.shadowBlur = 4;
+                ctx.fillText(`${Math.round(w)} × ${Math.round(h)} px`, x1 + 8, y1 + 24);
+                ctx.shadowBlur = 0;
+                cropOverlayInfo.textContent = `Area: ${Math.round(w)}×${Math.round(h)} px`;
+                cropOverlayInfo.classList.add('show');
+            } else {
+                cropOverlayInfo.classList.remove('show');
+            }
+        }
+
+        // --- Mouse events ---
+        canvas.addEventListener('mousedown', function(e) {
+            if (!cropModeActive || !workingImage) return;
+            const pos = getCanvasMouse(e);
+            cropStartX = pos.x;
+            cropStartY = pos.y;
+            cropEndX = pos.x;
+            cropEndY = pos.y;
+            isDragging = true;
+            btnApplyCrop.style.display = 'none';
+            btnCancelCrop.style.display = 'inline-block';
+        });
+
+        canvas.addEventListener('mousemove', function(e) {
+            if (!cropModeActive || !isDragging || !workingImage) return;
+            const pos = getCanvasMouse(e);
+            cropEndX = pos.x;
+            cropEndY = pos.y;
+            drawCropOverlay();
+            const w = Math.abs(cropEndX - cropStartX);
+            const h = Math.abs(cropEndY - cropStartY);
+            if (w > 10 && h > 10) {
+                btnApplyCrop.style.display = 'inline-block';
+            } else {
+                btnApplyCrop.style.display = 'none';
+            }
+        });
+
+        canvas.addEventListener('mouseup', function(e) {
+            if (!cropModeActive || !isDragging) return;
+            isDragging = false;
+            const w = Math.abs(cropEndX - cropStartX);
+            const h = Math.abs(cropEndY - cropStartY);
+            if (w > 10 && h > 10) {
+                btnApplyCrop.style.display = 'inline-block';
+            } else {
+                btnApplyCrop.style.display = 'none';
+                drawCropOverlay();
+            }
+        });
+
+        canvas.addEventListener('mouseleave', function() {
+            isDragging = false;
+        });
+
+        // --- Tombol Crop ---
+        btnEnterCrop.addEventListener('click', function() {
+            if (!workingImage) return;
+            if (cropModeActive) {
+                cropModeActive = false;
+                canvas.classList.remove('crop-mode');
+                btnEnterCrop.textContent = 'Pilih Area';
+                btnApplyCrop.style.display = 'none';
+                btnCancelCrop.style.display = 'none';
+                cropOverlayInfo.classList.remove('show');
+                cropHint.textContent = 'Seret pada gambar untuk memilih';
+                renderImageOnly();
+                return;
+            }
+            cropModeActive = true;
+            canvas.classList.add('crop-mode');
+            btnEnterCrop.textContent = 'Batal Pilih';
+            btnApplyCrop.style.display = 'none';
+            btnCancelCrop.style.display = 'none';
+            cropHint.textContent = 'Seret untuk menentukan area potong';
+            cropStartX = 0;
+            cropStartY = 0;
+            cropEndX = 0;
+            cropEndY = 0;
+            renderImageOnly();
+            drawCropOverlay();
+        });
+
+        btnApplyCrop.addEventListener('click', function() {
+            if (!workingImage || !cropModeActive) return;
+            const x1 = Math.min(cropStartX, cropEndX);
+            const y1 = Math.min(cropStartY, cropEndY);
+            const x2 = Math.max(cropStartX, cropEndX);
+            const y2 = Math.max(cropStartY, cropEndY);
+            const w = x2 - x1;
+            const h = y2 - y1;
+            if (w < 5 || h < 5) {
+                alert('Area potong terlalu kecil. Seret untuk memilih area yang lebih besar.');
+                return;
+            }
+
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = w;
+            tempCanvas.height = h;
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCtx.drawImage(workingImage, x1, y1, w, h, 0, 0, w, h);
+
+            const croppedImg = new Image();
+            croppedImg.onload = function() {
+                workingImage = croppedImg;
+                cropModeActive = false;
+                canvas.classList.remove('crop-mode');
+                btnEnterCrop.textContent = 'Pilih Area';
+                btnApplyCrop.style.display = 'none';
+                btnCancelCrop.style.display = 'none';
+                cropOverlayInfo.classList.remove('show');
+                cropHint.textContent = '✅ Crop berhasil! Lanjutkan dengan watermark.';
+                renderImageOnly();
+                drawMetadata();
+                updateEstimatedSize();
+            };
+            croppedImg.src = tempCanvas.toDataURL('image/png');
+        });
+
+        btnCancelCrop.addEventListener('click', function() {
+            if (!cropModeActive) return;
+            cropModeActive = false;
+            canvas.classList.remove('crop-mode');
+            btnEnterCrop.textContent = 'Pilih Area';
+            btnApplyCrop.style.display = 'none';
+            btnCancelCrop.style.display = 'none';
+            cropOverlayInfo.classList.remove('show');
+            cropHint.textContent = 'Seret pada gambar untuk memilih';
+            renderImageOnly();
+        });
+
+        // ============================================================
+        //  RESET KE GAMBAR ASLI
+        // ============================================================
+        function resetToOriginal() {
+            if (!originalImage) return;
+            workingImage = originalImage;
+            cropModeActive = false;
+            canvas.classList.remove('crop-mode');
+            btnEnterCrop.textContent = 'Pilih Area';
+            btnApplyCrop.style.display = 'none';
+            btnCancelCrop.style.display = 'none';
+            cropOverlayInfo.classList.remove('show');
+            cropHint.textContent = 'Seret pada gambar untuk memilih';
+            renderImageOnly();
+            drawMetadata();
+            updateEstimatedSize();
+        }
+
+        // ============================================================
+        //  WATERMARK DRAW (dengan peta mini)
+        // ============================================================
+        function drawMetadata() {
+            if (!workingImage) return;
+
+            let lat = parseFloat(document.getElementById('lat').value);
+            let lng = parseFloat(document.getElementById('long').value);
+            if (isNaN(lat) || isNaN(lng)) { lat = 0;
+                lng = 0; }
+
+            canvas.width = workingImage.width;
+            canvas.height = workingImage.height;
+            ctx.drawImage(workingImage, 0, 0);
+
+            const judul = document.getElementById('customText').value || document.getElementById('customText').placeholder;
+            const alamat = alamatTextArea.value || 'Alamat fisik belum dipilih.';
+            const koordinat = `Lat ${lat.toFixed(6)}° Long ${lng.toFixed(6)}°`;
+
+            let waktu = '';
+            if (timeInput.value) {
+                const d = new Date(timeInput.value);
+                const t = d.toLocaleString('id-ID', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit',
+                    minute: '2-digit' });
+                const off = d.getTimezoneOffset();
+                const sign = off <= 0 ? '+' : '-';
+                const hrs = String(Math.abs(Math.floor(off / 60))).padStart(2, '0');
+                const mins = String(Math.abs(off % 60)).padStart(2, '0');
+                waktu = `${t} GMT${sign}${hrs}:${mins}`;
+            }
+
+            const padX = canvas.width * 0.025;
+            const padY = canvas.width * 0.02;
+            const gap = canvas.width * 0.025;
+            const fontSize = Math.floor(canvas.width * 0.028);
+            const mapSize = canvas.width * 0.12;
+
+            const maxTextWidth = canvas.width - (padX * 2) - mapSize - gap;
+
+            const layout = computeTextLayout(judul, alamat, koordinat, waktu, fontSize, maxTextWidth);
+            const contentHeight = Math.max(mapSize, layout.totalHeight);
+            const barHeight = contentHeight + (padY * 2);
+            const overlayY = canvas.height - barHeight;
+
+            ctx.fillStyle = 'rgba(0,0,0,0.72)';
+            ctx.fillRect(0, overlayY, canvas.width, barHeight);
+
+            const mapBox = { x: padX, y: overlayY + padY, w: mapSize, h: mapSize };
+            const textData = {
+                x: padX + mapSize + gap,
+                y: overlayY + padY,
+                fontSize: fontSize,
+                judul: judul,
+                alamatLines: layout.alamatLines,
+                koordinat: koordinat,
+                waktu: waktu
+            };
+
+            renderMiniMap(lat, lng, mapBox, textData);
+        }
+
+        function computeTextLayout(judul, alamat, koordinat, waktu, fontSize, maxW) {
+            ctx.font = `${fontSize * 0.8}px sans-serif`;
+            const words = alamat.split(' ');
+            const lines = [];
+            let current = '';
+            for (let i = 0; i < words.length; i++) {
+                const test = current + words[i] + ' ';
+                if (ctx.measureText(test).width > maxW && i > 0) {
+                    lines.push(current.trim());
+                    current = words[i] + ' ';
+                } else {
+                    current = test;
+                }
+            }
+            lines.push(current.trim());
+
+            let total = 0;
+            total += fontSize * 0.9;
+            total += lines.length * (fontSize * 1.05);
+            total += fontSize * 1.0;
+            total += fontSize * 1.0;
+            return { alamatLines: lines, totalHeight: total };
+        }
+
+        function renderMiniMap(lat, lng, mapBox, textData) {
+            const zoom = 16;
+            const x = (lng + 180) / 360 * Math.pow(2, zoom) * 256;
+            const y = (1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * Math.pow(
+                2, zoom) * 256;
+            const tx = Math.floor(x / 256);
+            const ty = Math.floor(y / 256);
+
+            const offscreen = document.createElement('canvas');
+            offscreen.width = 256 * 3;
+            offscreen.height = 256 * 3;
+            const offCtx = offscreen.getContext('2d');
+
+            let loaded = 0;
+            const tiles = [];
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    const img = new Image();
+                    img.crossOrigin = 'anonymous';
+                    img.src =
+                        `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${zoom}/${ty+dy}/${tx+dx}`;
+                    tiles.push({ img, dx, dy });
+                    img.onload = img.onerror = function() {
+                        loaded++;
+                        if (loaded === 9) renderFinal();
+                    };
+                }
+            }
+
+            function renderFinal() {
+                tiles.forEach(t => {
+                    const px = (t.dx + 1) * 256;
+                    const py = (t.dy + 1) * 256;
+                    try { offCtx.drawImage(t.img, px, py); } catch (e) {
+                        offCtx.fillStyle = '#1a2634';
+                        offCtx.fillRect(px, py, 256, 256);
+                    }
+                });
+
+                const cx = (x % 256) + 256;
+                const cy = (y % 256) + 256;
+                const cropSize = 220;
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(mapBox.x, mapBox.y, mapBox.w, mapBox.h);
+                ctx.clip();
+
+                ctx.drawImage(
+                    offscreen,
+                    cx - cropSize / 2,
+                    cy - cropSize / 2,
+                    cropSize,
+                    cropSize,
+                    mapBox.x,
+                    mapBox.y,
+                    mapBox.w,
+                    mapBox.h
+                );
+                ctx.restore();
+
+                ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                ctx.lineWidth = Math.max(1, mapBox.w * 0.008);
+                ctx.strokeRect(mapBox.x, mapBox.y, mapBox.w, mapBox.h);
+
+                const cx2 = mapBox.x + mapBox.w / 2;
+                const cy2 = mapBox.y + mapBox.h / 2;
+                const pin = mapBox.w * 0.06;
+                ctx.beginPath();
+                ctx.moveTo(cx2, cy2);
+                ctx.bezierCurveTo(
+                    cx2 - pin, cy2 - pin * 1.5,
+                    cx2 - pin * 1.2, cy2 - pin * 2.5,
+                    cx2, cy2 - pin * 2.8
+                );
+                ctx.bezierCurveTo(
+                    cx2 + pin * 1.2, cy2 - pin * 2.5,
+                    cx2 + pin, cy2 - pin * 1.5,
+                    cx2, cy2
+                );
+                ctx.fillStyle = '#ef4444';
+                ctx.fill();
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = Math.max(1, mapBox.w * 0.008);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(cx2, cy2 - pin * 2, pin * 0.7, 0, 2 * Math.PI);
+                ctx.fillStyle = '#ef4444';
+                ctx.fill();
+
+                drawTexts(textData);
+            }
+
+            let fallback = setTimeout(function() {
+                if (loaded < 9) renderFinal();
+            }, 3000);
+
+            const orig = renderFinal;
+            renderFinal = function() {
+                clearTimeout(fallback);
+                orig();
+            };
+            if (loaded === 9) {
+                clearTimeout(fallback);
+                renderFinal();
+            }
+        }
+
+        function drawTexts(box) {
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'left';
+            let y = box.y + box.fontSize * 0.8;
+
+            ctx.font = `bold ${box.fontSize}px sans-serif`;
+            ctx.fillText(box.judul, box.x, y);
+            y += box.fontSize * 1.25;
+
+            ctx.font = `${box.fontSize * 0.8}px sans-serif`;
+            box.alamatLines.forEach(line => {
+                ctx.fillText(line, box.x, y);
+                y += box.fontSize * 1.05;
+            });
+            y += box.fontSize * 0.05;
+
+            ctx.fillText(box.koordinat, box.x, y);
+            y += box.fontSize * 1.05;
+
+            ctx.fillText(box.waktu, box.x, y);
+        }
+
+        // ============================================================
+        //  PENCARIAN & GPS
+        // ============================================================
+        function searchLocationByText() {
+            const q = document.getElementById('searchAddress').value.trim();
+            if (!q) return;
+            loadingSearch.style.display = 'block';
+            suggestionsPanel.style.display = 'none';
+            suggestionsPanel.innerHTML = '';
+
+            const url =
+                `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=5&addressdetails=1`;
+            fetch(url, { headers: { 'User-Agent': 'ProGeotag/2.0' } })
+                .then(res => res.json())
+                .then(data => {
+                    loadingSearch.style.display = 'none';
+                    if (data.length === 0) { alert('Lokasi tidak ditemukan.'); return; }
+                    suggestionsPanel.style.display = 'block';
+                    data.forEach(item => {
+                        const div = document.createElement('div');
+                        div.className = 'suggestion-item';
+                        div.innerHTML =
+                            `<i class="fas fa-map-marker-alt" style="color:var(--primary);margin-right:8px;"></i> ${item.display_name}`;
+                        div.onclick = function() {
+                            document.getElementById('lat').value = item.lat;
+                            document.getElementById('long').value = item.lon;
+                            alamatTextArea.value = parseAddress(item.address);
+                            suggestionsPanel.style.display = 'none';
+                            if (mainMap && mainMarker) {
+                                mainMap.setView([item.lat, item.lon], 15);
+                                mainMarker.setLatLng([item.lat, item.lon]);
+                            }
+                            drawMetadata();
+                        };
+                        suggestionsPanel.appendChild(div);
+                    });
+                })
+                .catch(err => {
+                    loadingSearch.style.display = 'none';
+                    console.error(err);
+                    alert('Gagal mencari lokasi.');
+                });
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.form-group')) {
+                suggestionsPanel.style.display = 'none';
+            }
+        });
+
+        function parseAddress(addr) {
+            const parts = [
+                addr.road || addr.suburb || addr.building || addr.amenity || '',
+                addr.village || addr.village_cleansed || addr.hamlet || addr.neighbourhood || addr.subdistrict || '',
+                addr.municipality || addr.district || addr.county_dist || '',
+                addr.county || addr.city || addr.regency || '',
+                addr.state || ''
+            ].map(s => s.trim()).filter(Boolean);
+            const postcode = addr.postcode ? ` ${addr.postcode}` : '';
+            return parts.join(', ') + postcode;
+        }
+
+        function reverseGeocodeCoordinates() {
+            const lat = parseFloat(document.getElementById('lat').value);
+            const lng = parseFloat(document.getElementById('long').value);
+            if (isNaN(lat) || isNaN(lng)) return;
+            loadingSearch.textContent = 'Mengambil alamat...';
+            loadingSearch.style.display = 'block';
+            const url =
+                `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1`;
+            fetch(url, { headers: { 'User-Agent': 'ProGeotag/2.0' } })
+                .then(res => res.json())
+                .then(data => {
+                    loadingSearch.style.display = 'none';
+                    if (data && data.address) {
+                        alamatTextArea.value = parseAddress(data.address);
+                        drawMetadata();
+                    }
+                })
+                .catch(err => {
+                    loadingSearch.style.display = 'none';
+                    console.error(err);
+                });
+        }
+
+        function getCurrentGPS() {
+            if (!navigator.geolocation) {
+                alert('GPS tidak didukung oleh perangkat ini.');
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(
+                function(pos) {
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    document.getElementById('lat').value = lat;
+                    document.getElementById('long').value = lng;
+                    if (mainMap && mainMarker) {
+                        mainMap.setView([lat, lng], 16);
+                        mainMarker.setLatLng([lat, lng]);
+                    }
+                    reverseGeocodeCoordinates();
+                },
+                function(err) {
+                    alert(`Gagal mendapat GPS: ${err.message}`);
+                }, { enableHighAccuracy: true, timeout: 10000 }
+            );
+        }
+
+        // ============================================================
+        //  ESTIMASI UKURAN FILE
+        // ============================================================
+        function updateEstimatedSize() {
+            if (!workingImage) {
+                estimatedSize.textContent = '~0 KB';
+                return;
+            }
+            try {
+                const quality = parseInt(compressSlider.value) / 100;
+                const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                const bytes = dataUrl.length * 0.75;
+                const kb = (bytes / 1024).toFixed(1);
+                estimatedSize.textContent = `~${kb} KB`;
+            } catch (e) {
+                estimatedSize.textContent = '~? KB';
+            }
+        }
+
+        // ============================================================
+        //  DOWNLOAD
+        // ============================================================
+        function downloadImage() {
+            const quality = parseInt(compressSlider.value) / 100;
+            const lat = document.getElementById('lat').value;
+            const lng = document.getElementById('long').value;
+            const timeVal = document.getElementById('timeInput').value;
+            let timeStr = '00000000_0000';
+            if (timeVal) {
+                const d = new Date(timeVal);
+                const yyyy = d.getFullYear();
+                const mm = String(d.getMonth() + 1).padStart(2, '0');
+                const dd = String(d.getDate()).padStart(2, '0');
+                const hh = String(d.getHours()).padStart(2, '0');
+                const min = String(d.getMinutes()).padStart(2, '0');
+                timeStr = `${yyyy}${mm}${dd}_${hh}${min}`;
+            }
+            const cleanLat = parseFloat(lat).toFixed(4);
+            const cleanLng = parseFloat(lng).toFixed(4);
+            const fileName = `Geotag_${cleanLat}_${cleanLng}_${timeStr}.jpg`;
+
+            const link = document.createElement('a');
+            link.download = fileName;
+            link.href = canvas.toDataURL('image/jpeg', quality);
+            link.click();
+        }
+// === DUKUNGAN TOUCH UNTUK CROP ===
+canvas.addEventListener('touchstart', function(e) {
+    e.preventDefault();
+    if (!cropModeActive || !workingImage) return;
+    const touch = e.touches[0];
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const pos = {
+        x: (touch.clientX - rect.left) * scaleX,
+        y: (touch.clientY - rect.top) * scaleY
+    };
+    pos.x = Math.max(0, Math.min(canvas.width, pos.x));
+    pos.y = Math.max(0, Math.min(canvas.height, pos.y));
+    cropStartX = pos.x;
+    cropStartY = pos.y;
+    cropEndX = pos.x;
+    cropEndY = pos.y;
+    isDragging = true;
+    btnApplyCrop.style.display = 'none';
+    btnCancelCrop.style.display = 'inline-block';
+});
+
+canvas.addEventListener('touchmove', function(e) {
+    e.preventDefault();
+    if (!cropModeActive || !isDragging || !workingImage) return;
+    const touch = e.touches[0];
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const pos = {
+        x: (touch.clientX - rect.left) * scaleX,
+        y: (touch.clientY - rect.top) * scaleY
+    };
+    pos.x = Math.max(0, Math.min(canvas.width, pos.x));
+    pos.y = Math.max(0, Math.min(canvas.height, pos.y));
+    cropEndX = pos.x;
+    cropEndY = pos.y;
+    drawCropOverlay();
+    const w = Math.abs(cropEndX - cropStartX);
+    const h = Math.abs(cropEndY - cropStartY);
+    if (w > 10 && h > 10) {
+        btnApplyCrop.style.display = 'inline-block';
+    } else {
+        btnApplyCrop.style.display = 'none';
+    }
+});
+
+canvas.addEventListener('touchend', function(e) {
+    e.preventDefault();
+    if (!cropModeActive || !isDragging) return;
+    isDragging = false;
+    const w = Math.abs(cropEndX - cropStartX);
+    const h = Math.abs(cropEndY - cropStartY);
+    if (w > 10 && h > 10) {
+        btnApplyCrop.style.display = 'inline-block';
+    } else {
+        btnApplyCrop.style.display = 'none';
+        drawCropOverlay();
+    }
+});
+    </script>
+</body>
+</html>
