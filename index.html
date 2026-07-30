@@ -156,6 +156,10 @@
             border-color: var(--primary);
             box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
         }
+        .form-control-sm {
+            padding: 7px 12px;
+            font-size: 13px;
+        }
         textarea.form-control {
             min-height: 56px;
             resize: vertical;
@@ -455,6 +459,47 @@
             display: none;
         }
 
+        /* ----- COORDINATE FORMAT SELECTOR ----- */
+        .coord-format-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .coord-format-row label {
+            font-weight: 600;
+            font-size: 13px;
+            color: var(--gray-600);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .coord-format-row select {
+            padding: 6px 12px;
+            border: 1.5px solid var(--gray-200);
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            background: white;
+            cursor: pointer;
+            transition: border var(--transition), box-shadow var(--transition);
+        }
+        .coord-format-row select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        .coord-format-badge {
+            font-size: 11px;
+            padding: 2px 10px;
+            border-radius: 20px;
+            background: var(--primary-light);
+            color: var(--primary);
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
         /* ----- RESPONSIVE TWEAKS ----- */
         @media (max-width: 640px) {
             body {
@@ -489,6 +534,13 @@
             .crop-toolbar .spacer {
                 display: none;
             }
+            .coord-format-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .coord-format-row select {
+                width: 100%;
+            }
         }
 
         /* ----- FOOTER ----- */
@@ -515,8 +567,9 @@
                 <h1>Pro Geotag <small>Watermark + Peta</small></h1>
             </div>
             <div>
-                <span class="badge-version"><i class="fas fa-code-branch"></i> v2.0</span>
+                <span class="badge-version"><i class="fas fa-code-branch"></i> v2.1</span>
                 <span class="badge-version" style="background:#e2e8f0;color:#475569;margin-left:8px;"><i class="fas fa-crop-alt"></i> Crop & Kompresi</span>
+                <span class="badge-version" style="background:#dbeafe;color:#2563eb;margin-left:8px;"><i class="fas fa-globe"></i> UTM · DMS · °</span>
             </div>
         </header>
 
@@ -554,8 +607,8 @@
                     <div id="mainMap"></div>
                 </div>
 
-                <!-- Koordinat -->
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+                <!-- Koordinat + Format Pilihan -->
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:6px;">
                     <div class="form-group" style="margin-bottom:0;">
                         <label>Latitude</label>
                         <input type="number" id="lat" value="-7.946271" step="any" class="form-control" oninput="syncFormToMap()" />
@@ -565,6 +618,18 @@
                         <input type="number" id="long" value="112.615781" step="any" class="form-control" oninput="syncFormToMap()" />
                     </div>
                 </div>
+
+                <!-- Format Koordinat -->
+                <div class="coord-format-row">
+                    <label><i class="fas fa-vector-square"></i> Format Koordinat</label>
+                    <select id="coordFormat" onchange="onCoordFormatChange()">
+                        <option value="degree">Degree (desimal)</option>
+                        <option value="dms">DMS (° ' ")</option>
+                        <option value="utm">UTM</option>
+                    </select>
+                    <span class="coord-format-badge" id="formatBadge">° desimal</span>
+                </div>
+
                 <div class="btn-group">
                     <button class="btn btn-outline btn-sm" onclick="reverseGeocodeCoordinates()"><i class="fas fa-sync-alt"></i> Ambil Alamat</button>
                     <button class="btn btn-outline btn-sm" style="background:#e0f2fe;border-color:#7dd3fc;" onclick="getCurrentGPS()"><i class="fas fa-satellite-dish"></i> GPS</button>
@@ -663,6 +728,8 @@
         const compressSlider = document.getElementById('compressQuality');
         const compressValue = document.getElementById('compressValue');
         const estimatedSize = document.getElementById('estimatedSize');
+        const coordFormatSelect = document.getElementById('coordFormat');
+        const formatBadge = document.getElementById('formatBadge');
 
         let originalImage = null;
         let workingImage = null;
@@ -675,6 +742,118 @@
 
         let mainMap, mainMarker;
         let layerNormal, layerSatelit;
+
+        // ============================================================
+        //  KONVERSI KOORDINAT
+        // ============================================================
+
+        /** Konversi desimal ke DMS */
+        function toDMS(lat, lng) {
+            const latDir = lat >= 0 ? 'N' : 'S';
+            const lngDir = lng >= 0 ? 'E' : 'W';
+            const latAbs = Math.abs(lat);
+            const lngAbs = Math.abs(lng);
+
+            const latDeg = Math.floor(latAbs);
+            const latMinFull = (latAbs - latDeg) * 60;
+            const latMin = Math.floor(latMinFull);
+            const latSec = (latMinFull - latMin) * 60;
+
+            const lngDeg = Math.floor(lngAbs);
+            const lngMinFull = (lngAbs - lngDeg) * 60;
+            const lngMin = Math.floor(lngMinFull);
+            const lngSec = (lngMinFull - lngMin) * 60;
+
+            return {
+                lat: `${latDeg}°${String(latMin).padStart(2,'0')}'${latSec.toFixed(1)}"${latDir}`,
+                lng: `${lngDeg}°${String(lngMin).padStart(2,'0')}'${lngSec.toFixed(1)}"${lngDir}`
+            };
+        }
+
+        /** Konversi desimal ke UTM (WGS84) */
+        function toUTM(lat, lng) {
+            const a = 6378137.0;
+            const f = 1 / 298.257223563;
+            const k0 = 0.9996;
+            const eccSq = 2 * f - f * f;
+            const ecc = Math.sqrt(eccSq);
+
+            let zone = Math.floor((lng + 180) / 6) + 1;
+            if (zone > 60) zone = 60;
+
+            const centralLon = (zone - 1) * 6 - 180 + 3;
+            const centralLonRad = centralLon * Math.PI / 180;
+            const latRad = lat * Math.PI / 180;
+            const lngRad = lng * Math.PI / 180;
+            const deltaLon = lngRad - centralLonRad;
+
+            const N = a / Math.sqrt(1 - eccSq * Math.sin(latRad) * Math.sin(latRad));
+            const T = Math.tan(latRad) * Math.tan(latRad);
+            const C = eccSq / (1 - eccSq) * Math.cos(latRad) * Math.cos(latRad);
+            const A = deltaLon * Math.cos(latRad);
+
+            const M = a * (
+                (1 - eccSq / 4 - 3 * eccSq * eccSq / 64 - 5 * eccSq * eccSq * eccSq / 256) * latRad -
+                (3 * eccSq / 8 + 3 * eccSq * eccSq / 32 + 45 * eccSq * eccSq * eccSq / 1024) * Math.sin(2 * latRad) +
+                (15 * eccSq * eccSq / 256 + 45 * eccSq * eccSq * eccSq / 1024) * Math.sin(4 * latRad) -
+                (35 * eccSq * eccSq * eccSq / 3072) * Math.sin(6 * latRad)
+            );
+
+            let easting = k0 * N * (A + (1 - T + C) * A * A * A / 6 +
+                (5 - 18 * T + T * T + 72 * C - 58 * eccSq) * A * A * A * A * A / 120) + 500000;
+
+            let northing = k0 * (M + N * Math.tan(latRad) * (
+                A * A / 2 +
+                (5 - T + 9 * C + 4 * C * C) * A * A * A * A / 24 +
+                (61 - 58 * T + T * T + 600 * C - 330 * eccSq) * A * A * A * A * A * A / 720
+            ));
+
+            let hemisphere = 'N';
+            if (lat < 0) {
+                northing += 10000000;
+                hemisphere = 'S';
+            }
+
+            return {
+                zone: zone,
+                hemisphere: hemisphere,
+                easting: Math.round(easting),
+                northing: Math.round(northing)
+            };
+        }
+
+        /** Format koordinat sesuai pilihan */
+        function getFormattedCoords(lat, lng, format) {
+            if (isNaN(lat) || isNaN(lng)) return '—';
+
+            switch (format) {
+                case 'dms': {
+                    const d = toDMS(lat, lng);
+                    return `${d.lat}  ${d.lng}`;
+                }
+                case 'utm': {
+                    const u = toUTM(lat, lng);
+                    return `${u.zone}${u.hemisphere}  ${u.easting}E  ${u.northing}N`;
+                }
+                case 'degree':
+                default: {
+                    return `Lat ${lat.toFixed(6)}°  Long ${lng.toFixed(6)}°`;
+                }
+            }
+        }
+
+        /** Label singkat untuk badge */
+        function getFormatLabel(format) {
+            switch (format) {
+                case 'dms':
+                    return 'DMS (° \' ")';
+                case 'utm':
+                    return 'UTM';
+                case 'degree':
+                default:
+                    return '° desimal';
+            }
+        }
 
         // ============================================================
         //  INISIALISASI
@@ -740,6 +919,8 @@
             document.getElementById('long').value = lng;
             mainMarker.setLatLng([lat, lng]);
             reverseGeocodeCoordinates();
+            // redraw watermark with new coords
+            drawMetadata();
         }
 
         function syncFormToMap() {
@@ -752,10 +933,19 @@
             drawMetadata();
         }
 
+        /** Dipanggil saat format koordinat berubah */
+        function onCoordFormatChange() {
+            const fmt = coordFormatSelect.value;
+            formatBadge.textContent = getFormatLabel(fmt);
+            drawMetadata();
+        }
+
         window.onload = function() {
             initMainMap();
             document.getElementById('timeInput').value = now.toISOString().slice(0, 16);
             updateEstimatedSize();
+            // set initial badge
+            formatBadge.textContent = getFormatLabel(coordFormatSelect.value);
         };
 
         // ============================================================
@@ -997,7 +1187,7 @@
         }
 
         // ============================================================
-        //  WATERMARK DRAW (dengan peta mini)
+        //  WATERMARK DRAW (dengan peta mini + format koordinat)
         // ============================================================
         function drawMetadata() {
             if (!workingImage) return;
@@ -1013,7 +1203,8 @@
 
             const judul = document.getElementById('customText').value || document.getElementById('customText').placeholder;
             const alamat = alamatTextArea.value || 'Alamat fisik belum dipilih.';
-            const koordinat = `Lat ${lat.toFixed(6)}° Long ${lng.toFixed(6)}°`;
+            const fmt = coordFormatSelect.value;
+            const koordinat = getFormattedCoords(lat, lng, fmt);
 
             let waktu = '';
             if (timeInput.value) {
@@ -1205,9 +1396,14 @@
             });
             y += box.fontSize * 0.05;
 
+            // Koordinat — tampilkan sesuai format yang dipilih
+            ctx.font = `bold ${box.fontSize * 0.85}px sans-serif`;
+            ctx.fillStyle = '#fcd34d'; // warna emas agar menonjol
             ctx.fillText(box.koordinat, box.x, y);
             y += box.fontSize * 1.05;
 
+            ctx.font = `${box.fontSize * 0.75}px sans-serif`;
+            ctx.fillStyle = '#ffffff';
             ctx.fillText(box.waktu, box.x, y);
         }
 
@@ -1365,67 +1561,70 @@
             link.href = canvas.toDataURL('image/jpeg', quality);
             link.click();
         }
-// === DUKUNGAN TOUCH UNTUK CROP ===
-canvas.addEventListener('touchstart', function(e) {
-    e.preventDefault();
-    if (!cropModeActive || !workingImage) return;
-    const touch = e.touches[0];
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const pos = {
-        x: (touch.clientX - rect.left) * scaleX,
-        y: (touch.clientY - rect.top) * scaleY
-    };
-    pos.x = Math.max(0, Math.min(canvas.width, pos.x));
-    pos.y = Math.max(0, Math.min(canvas.height, pos.y));
-    cropStartX = pos.x;
-    cropStartY = pos.y;
-    cropEndX = pos.x;
-    cropEndY = pos.y;
-    isDragging = true;
-    btnApplyCrop.style.display = 'none';
-    btnCancelCrop.style.display = 'inline-block';
-});
 
-canvas.addEventListener('touchmove', function(e) {
-    e.preventDefault();
-    if (!cropModeActive || !isDragging || !workingImage) return;
-    const touch = e.touches[0];
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const pos = {
-        x: (touch.clientX - rect.left) * scaleX,
-        y: (touch.clientY - rect.top) * scaleY
-    };
-    pos.x = Math.max(0, Math.min(canvas.width, pos.x));
-    pos.y = Math.max(0, Math.min(canvas.height, pos.y));
-    cropEndX = pos.x;
-    cropEndY = pos.y;
-    drawCropOverlay();
-    const w = Math.abs(cropEndX - cropStartX);
-    const h = Math.abs(cropEndY - cropStartY);
-    if (w > 10 && h > 10) {
-        btnApplyCrop.style.display = 'inline-block';
-    } else {
-        btnApplyCrop.style.display = 'none';
-    }
-});
+        // ============================================================
+        //  DUKUNGAN TOUCH UNTUK CROP
+        // ============================================================
+        canvas.addEventListener('touchstart', function(e) {
+            e.preventDefault();
+            if (!cropModeActive || !workingImage) return;
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const pos = {
+                x: (touch.clientX - rect.left) * scaleX,
+                y: (touch.clientY - rect.top) * scaleY
+            };
+            pos.x = Math.max(0, Math.min(canvas.width, pos.x));
+            pos.y = Math.max(0, Math.min(canvas.height, pos.y));
+            cropStartX = pos.x;
+            cropStartY = pos.y;
+            cropEndX = pos.x;
+            cropEndY = pos.y;
+            isDragging = true;
+            btnApplyCrop.style.display = 'none';
+            btnCancelCrop.style.display = 'inline-block';
+        });
 
-canvas.addEventListener('touchend', function(e) {
-    e.preventDefault();
-    if (!cropModeActive || !isDragging) return;
-    isDragging = false;
-    const w = Math.abs(cropEndX - cropStartX);
-    const h = Math.abs(cropEndY - cropStartY);
-    if (w > 10 && h > 10) {
-        btnApplyCrop.style.display = 'inline-block';
-    } else {
-        btnApplyCrop.style.display = 'none';
-        drawCropOverlay();
-    }
-});
+        canvas.addEventListener('touchmove', function(e) {
+            e.preventDefault();
+            if (!cropModeActive || !isDragging || !workingImage) return;
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const pos = {
+                x: (touch.clientX - rect.left) * scaleX,
+                y: (touch.clientY - rect.top) * scaleY
+            };
+            pos.x = Math.max(0, Math.min(canvas.width, pos.x));
+            pos.y = Math.max(0, Math.min(canvas.height, pos.y));
+            cropEndX = pos.x;
+            cropEndY = pos.y;
+            drawCropOverlay();
+            const w = Math.abs(cropEndX - cropStartX);
+            const h = Math.abs(cropEndY - cropStartY);
+            if (w > 10 && h > 10) {
+                btnApplyCrop.style.display = 'inline-block';
+            } else {
+                btnApplyCrop.style.display = 'none';
+            }
+        });
+
+        canvas.addEventListener('touchend', function(e) {
+            e.preventDefault();
+            if (!cropModeActive || !isDragging) return;
+            isDragging = false;
+            const w = Math.abs(cropEndX - cropStartX);
+            const h = Math.abs(cropEndY - cropStartY);
+            if (w > 10 && h > 10) {
+                btnApplyCrop.style.display = 'inline-block';
+            } else {
+                btnApplyCrop.style.display = 'none';
+                drawCropOverlay();
+            }
+        });
     </script>
 </body>
 </html>
